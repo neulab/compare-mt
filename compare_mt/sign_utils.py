@@ -10,6 +10,9 @@
 #                                                                                      #
 ########################################################################################
 
+import itertools
+import math
+
 import numpy as np
 
 
@@ -84,3 +87,49 @@ def eval_with_paired_bootstrap(ref, outs, src,
     })
  
   return wins, sys_stats
+
+
+def _paired_run_test(differences):
+  """Mean paired gap and two-sided exact randomization p-value."""
+  if not all(math.isfinite(gap) for gap in differences):
+    raise ValueError("Run score differences must be finite")
+  nonzero = [gap for gap in differences if gap != 0]
+  if not nonzero:
+    return 0.0, 1.0
+  if len(nonzero) > 20:
+    raise ValueError("Exact enumeration supports at most 20 nonzero run pairs")
+
+  # Swapping two complete runs negates their gap. Zero gaps just duplicate
+  # assignments. Fix the first sign by symmetry of the two-sided test.
+  observed = math.fsum(nonzero)
+  choices = [(gap, -gap) for gap in nonzero[1:]]
+  extreme = sum(
+    abs(math.fsum((nonzero[0],) + tail)) >= abs(observed)
+    for tail in itertools.product(*choices)
+  )
+  return observed / len(differences), extreme / (2 ** len(choices))
+
+
+def eval_with_paired_runs(ref, left_runs, right_runs, scorer, src=None):
+  """Compare independently replicated pairs of systems on one fixed corpus.
+
+  Each side is a sequence of output corpora, paired by index. Under the
+  null, exchanging the two complete outputs within any subset of pairs
+  must preserve their joint distribution. Do not pair unrelated runs or
+  select only the best runs. Test-set sampling uncertainty is excluded.
+
+  Returns the mean left-minus-right corpus score and a two-sided exact
+  randomization p-value. Enumeration costs O(2**k) for k nonzero pairs.
+  """
+  if len(left_runs) != len(right_runs) or len(left_runs) < 2:
+    raise ValueError("Provide at least two matched pairs of runs")
+  if not len(ref) or (src is not None and len(src) != len(ref)):
+    raise ValueError("Provide a nonempty reference and an aligned source")
+  gaps = []
+  for left, right in zip(left_runs, right_runs):
+    if len(left) != len(ref) or len(right) != len(ref):
+      raise ValueError("Every output must align with the reference")
+    left_score, _ = scorer.score_corpus(ref, left, src)
+    right_score, _ = scorer.score_corpus(ref, right, src)
+    gaps.append(float(left_score) - float(right_score))
+  return _paired_run_test(gaps)

@@ -74,6 +74,32 @@ compare-mt example/ted.ref.eng example/ted.sys1.eng example/ted.sys2.eng --compa
 One important thing to note is that bootrap resampling as implemented in compare-mt only tests for variance due to data sampling, approximately answering the question ``if I ran the same system on a different, similarly sampled dataset, would I be likely to get the same result?''.
 It does not say anything about whether a system will perform better on another dataset in a different domain, and it [does not control for training-time factors](https://aclanthology.org/P11-2031/) such as selection of the random seed, so it cannot say if another training run of the same model would yield the same result.
 
+#### Repeated training runs on a fixed test set
+
+To compare two methods trained in matched pairs, use the Python API with
+one aligned output corpus per run. For example, with six pre-specified pairs:
+
+```python
+from compare_mt import corpus_utils, scorers, sign_utils
+
+ref = corpus_utils.load_tokens("ref.txt")
+left = [corpus_utils.load_tokens(f"left.{i}.txt") for i in range(6)]
+right = [corpus_utils.load_tokens(f"right.{i}.txt") for i in range(6)]
+gap, p = sign_utils.eval_with_paired_runs(ref, left, right, scorers.BleuScorer())
+```
+
+The gap is the mean of the paired corpus score differences (left minus right).
+The two-sided randomization test swaps **whole runs** within pairs. Use it
+only for independent pairs where the two method labels are exchangeable
+under the null. Match by experimental design, never by sorting scores or
+selecting the best seeds. Keep the test corpus fixed. The p-value does
+not account for sampling new sentences or switching domains.
+
+Enumeration is exact for 2 or more pairs with at most 20 nonzero gaps.
+With fewer than six nonzero pairs a two-sided p-value below 0.05 is
+impossible. For context on optimizer instability see
+[Clark et al. (2011)](https://aclanthology.org/P11-2031/).
+
 ### Using Training Set Frequency
 
 One useful piece of analysis is the "word accuracy by frequency" analysis. By default this frequency is the frequency
