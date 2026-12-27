@@ -61,7 +61,7 @@ def eval_with_paired_bootstrap(ref, outs, src,
         left, right = compare_direction
         if sys_score[left] > sys_score[right]:
           wins[i][0] += 1
-        if sys_score[left] < sys_score[right]:
+        elif sys_score[left] < sys_score[right]:
           wins[i][1] += 1
         else:
           wins[i][2] += 1
