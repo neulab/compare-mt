@@ -573,14 +573,20 @@ class SentenceExampleReport(Report):
     self.compare_directions = compare_directions
     self.title = title
 
+  def _extremes(self, cnt):
+    # Rows are sorted by right minus left, the opposite of the displayed gap.
+    rows = self.scorediff_lists[cnt]
+    n = min(len(rows), max(0, self.report_length))
+    return rows[:n], rows[len(rows) - n:]
+
   def print(self):
     self.print_header('Sentence Examples Analysis')
-    report_length = self.report_length
     for cnt, (left, right) in enumerate(self.compare_directions):
       ref, out1, out2 = self.ref, self.outs[left], self.outs[right]
       sleft, sright = sys_names[left], sys_names[right]
-      print(f'--- {report_length} sentences where {sleft}>{sright} at {self.scorer.name()}')
-      for bdiff, s1, s2, str1, str2, i in self.scorediff_lists[cnt][:report_length]:
+      largest, smallest = self._extremes(cnt)
+      print(f'--- Examples with the largest {self.scorer.name()} differences ({sleft} - {sright}), showing {len(largest)}')
+      for bdiff, s1, s2, str1, str2, i in largest:
         print(f"{sleft}-{sright}={fmt(-bdiff)}, {sleft}={fmt(s1)}, {sright}={fmt(s2)}")
         if self.src and self.src[i]:
           print(f"Src:  {' '.join(self.src[i])}")
@@ -590,8 +596,8 @@ class SentenceExampleReport(Report):
           f"{sright}: {' '.join(out2[i])}\n"
         )
 
-      print(f'--- {report_length} sentences where {sright}>{sleft} at {self.scorer.name()}')
-      for bdiff, s1, s2, str1, str2, i in self.scorediff_lists[cnt][-report_length:]:
+      print(f'--- Examples with the smallest {self.scorer.name()} differences ({sleft} - {sright}), showing {len(smallest)}')
+      for bdiff, s1, s2, str1, str2, i in smallest:
         print(f"{sleft}-{sright}={fmt(-bdiff)}, {sleft}={fmt(s1)}, {sright}={fmt(s2)}")
         if self.src and self.src[i]:
           print(f"Src:  {' '.join(self.src[i])}")
@@ -605,12 +611,13 @@ class SentenceExampleReport(Report):
     pass 
 
   def html_content(self, output_directory=None):
-    report_length = self.report_length
+    html = ''
     for cnt, (left, right) in enumerate(self.compare_directions):
       sleft, sright = sys_names[left], sys_names[right]
+      largest, smallest = self._extremes(cnt)
       ref, out1, out2 = self.ref, self.outs[left], self.outs[right]
-      html = tag_str('h4', f'{report_length} sentences where {sleft}>{sright} at {self.scorer.name()}')
-      for bdiff, s1, s2, str1, str2, i in self.scorediff_lists[cnt][:report_length]:
+      html += tag_str('h4', f'Examples with the largest {self.scorer.name()} differences ({sleft} - {sright}), showing {len(largest)}')
+      for bdiff, s1, s2, str1, str2, i in largest:
         table = [['', 'Output', f'{self.scorer.idstr()}']]
         if self.src and self.src[i]:
           table.append(['Src', ' '.join(self.src[i]), ''])
@@ -622,8 +629,8 @@ class SentenceExampleReport(Report):
         
         html += html_table(table, None)
 
-      html += tag_str('h4', f'{report_length} sentences where {sright}>{sleft} at {self.scorer.name()}')
-      for bdiff, s1, s2, str1, str2, i in self.scorediff_lists[cnt][-report_length:]:
+      html += tag_str('h4', f'Examples with the smallest {self.scorer.name()} differences ({sleft} - {sright}), showing {len(smallest)}')
+      for bdiff, s1, s2, str1, str2, i in smallest:
         table = [['', 'Output', f'{self.scorer.idstr()}']]
         if self.src and self.src[i]:
           table.append(['Src', ' '.join(self.src[i]), ''])
